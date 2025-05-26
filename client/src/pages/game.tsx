@@ -6,6 +6,7 @@ import { ChatInterface } from "@/components/chat-interface";
 import { GameStatus } from "@/components/game-status";
 import { Leaderboard } from "@/components/leaderboard";
 import { SecurityMetrics } from "@/components/security-metrics";
+import { WalletTest } from "@/components/wallet-test";
 import { gameApi } from "@/lib/game-api";
 import { Shield, Menu, Wallet, HelpCircle, Bug } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";

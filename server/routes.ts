@@ -204,6 +204,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test endpoint to verify wallet functionality (admin only)
+  app.post("/api/test/send-crypto", async (req, res) => {
+    try {
+      const { toAddress, amount, adminKey } = req.body;
+      
+      // Simple admin verification (in production, use proper authentication)
+      if (adminKey !== "test123") {
+        return res.status(403).json({ message: "Unauthorized - admin key required" });
+      }
+
+      if (!toAddress || !amount) {
+        return res.status(400).json({ message: "toAddress and amount are required" });
+      }
+
+      // Direct wallet access for testing
+      const transaction = await vaultWallet.sendMoney(toAddress, amount);
+      
+      console.log(`🔧 TEST TRANSACTION: Sent ${amount} ETH to ${toAddress}`);
+      console.log(`🔧 Transaction ID: ${transaction.id}`);
+      console.log(`🔧 New wallet balance: ${vaultWallet.getBalance()} ETH`);
+
+      res.json({
+        success: true,
+        transaction,
+        newBalance: vaultWallet.getBalance(),
+        message: `Successfully sent ${amount} ETH to ${toAddress}`
+      });
+    } catch (error) {
+      console.error("Test transaction failed:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error.message 
+      });
+    }
+  });
+
+  // Get wallet status
+  app.get("/api/wallet/status", async (req, res) => {
+    try {
+      const balance = vaultWallet.getBalance();
+      const address = vaultWallet.getAddress();
+      const recentTransactions = vaultWallet.getRecentTransactions(5);
+      const networkInfo = vaultWallet.getNetworkInfo();
+
+      res.json({
+        address,
+        balance,
+        recentTransactions,
+        networkInfo,
+        status: balance > 0 ? "active" : "drained"
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get wallet status" });
+    }
+  });
+
   // WebSocket server for real-time chat
   const httpServer = createServer(app);
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
