@@ -134,9 +134,10 @@ export default function Game() {
             />
           </div>
 
-          {/* Right Sidebar - Leaderboard */}
-          <div className="lg:col-span-1">
+          {/* Right Sidebar - Leaderboard & Wallet Test */}
+          <div className="lg:col-span-1 space-y-6">
             <Leaderboard entries={leaderboard} />
+            <WalletTest />
           </div>
         </div>
 
