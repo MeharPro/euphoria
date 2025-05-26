@@ -1,4 +1,4 @@
-const { ethers } = require('ethers');
+import { ethers } from 'ethers';
 
 // Generate a real testnet wallet
 function createTestnetWallet() {
