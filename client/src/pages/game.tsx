@@ -8,12 +8,11 @@ import { Leaderboard } from "@/components/leaderboard";
 import { SecurityMetrics } from "@/components/security-metrics";
 import { WalletTest } from "@/components/wallet-test";
 import { gameApi } from "@/lib/game-api";
-import { Shield, Menu, Wallet, HelpCircle, Bug } from "lucide-react";
+import { Shield, Menu, HelpCircle, Bug } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Game() {
   const [sessionId, setSessionId] = useState<number | null>(null);
-  const [isWalletConnected, setIsWalletConnected] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -55,14 +54,7 @@ export default function Game() {
     }
   };
 
-  // Connect wallet (mock)
-  const connectWallet = () => {
-    setIsWalletConnected(true);
-    toast({
-      title: "Wallet Connected",
-      description: "Ready to receive your winnings!",
-    });
-  };
+
 
   // Initialize session on load
   useEffect(() => {
@@ -100,14 +92,6 @@ export default function Game() {
               <a href="#" className="text-slate-300 hover:text-white transition-colors">
                 Rules
               </a>
-              <Button
-                onClick={connectWallet}
-                disabled={isWalletConnected}
-                className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 font-medium"
-              >
-                <Wallet className="h-4 w-4 mr-2" />
-                {isWalletConnected ? "Wallet Connected" : "Connect Wallet"}
-              </Button>
             </nav>
             
             <Button variant="ghost" className="md:hidden text-slate-300">
