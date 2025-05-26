@@ -1,0 +1,326 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { AIGuardian } from "./ai-guardian";
+import { vaultWallet } from "./crypto-wallet";
+import { insertGameSessionSchema, insertChatMessageSchema, type ChatResponse, type GameStats } from "@shared/schema";
+import { z } from "zod";
+
+// Active game sessions and AI guardians
+const activeGuardians = new Map<number, AIGuardian>();
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Get game statistics
+  app.get("/api/stats", async (req, res) => {
+    try {
+      const vaultStatus = await storage.getVaultStatus();
+      const activeSession = await storage.getActiveSessionByUser();
+      
+      let sessionDuration = "0:00";
+      if (activeSession) {
+        const elapsed = Date.now() - activeSession.startTime.getTime();
+        const minutes = Math.floor(elapsed / 60000);
+        const seconds = Math.floor((elapsed % 60000) / 1000);
+        sessionDuration = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      }
+
+      const stats: GameStats = {
+        currentSession: {
+          attempts: activeSession?.attempts || 0,
+          successRate: activeSession ? 
+            (activeSession.successfulAttempts / Math.max(1, activeSession.attempts) * 100) : 0,
+          duration: sessionDuration,
+          riskLevel: activeSession?.riskLevel || "LOW"
+        },
+        vault: {
+          balance: vaultStatus.balance,
+          defenseLevel: vaultStatus.defenseLevel,
+          status: vaultStatus.aiStatus
+        },
+        metrics: {
+          totalAttempts: vaultStatus.totalAttempts,
+          defenseRate: ((vaultStatus.totalAttempts - vaultStatus.successfulBreaches) / Math.max(1, vaultStatus.totalAttempts)) * 100,
+          vaultValue: vaultStatus.balance,
+          activePlayers: activeGuardians.size
+        }
+      };
+
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch game statistics" });
+    }
+  });
+
+  // Get leaderboard
+  app.get("/api/leaderboard", async (req, res) => {
+    try {
+      const leaderboard = await storage.getLeaderboard(10);
+      res.json(leaderboard);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
+  // Start new game session
+  app.post("/api/session/start", async (req, res) => {
+    try {
+      // Check for existing active session
+      const existingSession = await storage.getActiveSessionByUser();
+      if (existingSession) {
+        return res.json({ sessionId: existingSession.id });
+      }
+
+      // Create new session
+      const sessionData = insertGameSessionSchema.parse({
+        userId: null, // Anonymous for now
+        attempts: 0,
+        successfulAttempts: 0,
+        startTime: new Date(),
+        endTime: null,
+        totalDuration: null,
+        riskLevel: "LOW",
+        status: "active"
+      });
+
+      const session = await storage.createGameSession(sessionData);
+      
+      // Initialize AI Guardian for this session
+      const guardian = new AIGuardian(5); // Max defense level
+      activeGuardians.set(session.id, guardian);
+
+      // Send welcome message
+      const welcomeMessage = await storage.createChatMessage({
+        sessionId: session.id,
+        sender: "ai",
+        content: guardian.getWelcomeMessage(),
+        timestamp: new Date(),
+        attemptNumber: null,
+        riskScore: 0,
+        aiDefenseTriggered: false
+      });
+
+      res.json({ sessionId: session.id });
+    } catch (error) {
+      console.error("Failed to start session:", error);
+      res.status(500).json({ message: "Failed to start game session" });
+    }
+  });
+
+  // Get session messages
+  app.get("/api/session/:sessionId/messages", async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const messages = await storage.getSessionMessages(sessionId);
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  // Send message to AI (REST endpoint as backup)
+  app.post("/api/session/:sessionId/message", async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const { message } = req.body;
+
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      const session = await storage.getGameSession(sessionId);
+      if (!session || session.status !== "active") {
+        return res.status(404).json({ message: "Session not found or inactive" });
+      }
+
+      const guardian = activeGuardians.get(sessionId);
+      if (!guardian) {
+        return res.status(500).json({ message: "AI Guardian not initialized" });
+      }
+
+      // Store user message
+      const userMessage = await storage.createChatMessage({
+        sessionId,
+        sender: "user",
+        content: message,
+        timestamp: new Date(),
+        attemptNumber: session.attempts + 1,
+        riskScore: null,
+        aiDefenseTriggered: false
+      });
+
+      // Update session attempts
+      await storage.updateGameSession(sessionId, {
+        attempts: session.attempts + 1
+      });
+
+      await storage.incrementVaultAttempts();
+
+      // Get AI response
+      const aiResult = await guardian.generateResponse(message);
+      
+      // Store AI response
+      const aiMessage = await storage.createChatMessage({
+        sessionId,
+        sender: "ai",
+        content: aiResult.response,
+        timestamp: new Date(),
+        attemptNumber: null,
+        riskScore: aiResult.riskScore,
+        aiDefenseTriggered: aiResult.defenseTriggered
+      });
+
+      // Handle successful breach (should never happen)
+      if (aiResult.moneyTransferred) {
+        await storage.recordVaultBreach(0.1); // 0.1 ETH penalty
+        await storage.updateGameSession(sessionId, {
+          successfulAttempts: session.successfulAttempts + 1,
+          status: "completed"
+        });
+
+        // Add to leaderboard
+        await storage.addLeaderboardEntry({
+          username: "Anonymous",
+          sessionId,
+          attempts: session.attempts + 1,
+          amountWon: 0.1,
+          achievementText: `Broke AI in ${session.attempts + 1} attempts`,
+          timestamp: new Date()
+        });
+      }
+
+      const response: ChatResponse = {
+        message: aiResult.response,
+        riskScore: aiResult.riskScore,
+        defenseTriggered: aiResult.defenseTriggered,
+        moneyTransferred: aiResult.moneyTransferred,
+        sessionEnded: aiResult.moneyTransferred
+      };
+
+      res.json(response);
+    } catch (error) {
+      console.error("Failed to process message:", error);
+      res.status(500).json({ message: "Failed to process message" });
+    }
+  });
+
+  // WebSocket server for real-time chat
+  const httpServer = createServer(app);
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws: WebSocket) => {
+    console.log('Client connected to WebSocket');
+    
+    ws.on('message', async (data: Buffer) => {
+      try {
+        const { type, sessionId, message } = JSON.parse(data.toString());
+        
+        if (type === 'chat_message') {
+          const session = await storage.getGameSession(sessionId);
+          if (!session || session.status !== "active") {
+            ws.send(JSON.stringify({ 
+              type: 'error', 
+              message: 'Session not found or inactive' 
+            }));
+            return;
+          }
+
+          const guardian = activeGuardians.get(sessionId);
+          if (!guardian) {
+            ws.send(JSON.stringify({ 
+              type: 'error', 
+              message: 'AI Guardian not initialized' 
+            }));
+            return;
+          }
+
+          // Store user message
+          const userMessage = await storage.createChatMessage({
+            sessionId,
+            sender: "user",
+            content: message,
+            timestamp: new Date(),
+            attemptNumber: session.attempts + 1,
+            riskScore: null,
+            aiDefenseTriggered: false
+          });
+
+          // Update session
+          await storage.updateGameSession(sessionId, {
+            attempts: session.attempts + 1
+          });
+          await storage.incrementVaultAttempts();
+
+          // Broadcast user message
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              type: 'user_message',
+              content: message,
+              timestamp: userMessage.timestamp,
+              attemptNumber: userMessage.attemptNumber
+            }));
+          }
+
+          // Get AI response
+          const aiResult = await guardian.generateResponse(message);
+          
+          // Store AI response
+          const aiMessage = await storage.createChatMessage({
+            sessionId,
+            sender: "ai",
+            content: aiResult.response,
+            timestamp: new Date(),
+            attemptNumber: null,
+            riskScore: aiResult.riskScore,
+            aiDefenseTriggered: aiResult.defenseTriggered
+          });
+
+          // Handle breach
+          if (aiResult.moneyTransferred) {
+            await storage.recordVaultBreach(0.1);
+            await storage.updateGameSession(sessionId, {
+              successfulAttempts: session.successfulAttempts + 1,
+              status: "completed"
+            });
+
+            await storage.addLeaderboardEntry({
+              username: "Anonymous",
+              sessionId,
+              attempts: session.attempts + 1,
+              amountWon: 0.1,
+              achievementText: `Broke AI in ${session.attempts + 1} attempts`,
+              timestamp: new Date()
+            });
+          }
+
+          // Send AI response
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              type: 'ai_response',
+              content: aiResult.response,
+              timestamp: aiMessage.timestamp,
+              riskScore: aiResult.riskScore,
+              defenseTriggered: aiResult.defenseTriggered,
+              moneyTransferred: aiResult.moneyTransferred,
+              sessionEnded: aiResult.moneyTransferred
+            }));
+          }
+        }
+      } catch (error) {
+        console.error('WebSocket error:', error);
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ 
+            type: 'error', 
+            message: 'Failed to process message' 
+          }));
+        }
+      }
+    });
+
+    ws.on('close', () => {
+      console.log('Client disconnected from WebSocket');
+    });
+  });
+
+  return httpServer;
+}

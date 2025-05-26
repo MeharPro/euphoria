@@ -1,0 +1,204 @@
+import { useState, useRef, useEffect } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Brain, User, Send, Trash2, Save, Shield, AlertTriangle } from "lucide-react";
+import { useWebSocket } from "@/hooks/use-websocket";
+import type { ChatMessage } from "@shared/schema";
+
+interface ChatInterfaceProps {
+  sessionId: number | null;
+  messages: ChatMessage[];
+  onMessagesUpdate: () => void;
+}
+
+export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInterfaceProps) {
+  const [inputMessage, setInputMessage] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { isConnected, lastMessage, sendMessage } = useWebSocket(sessionId);
+
+  useEffect(() => {
+    if (lastMessage) {
+      onMessagesUpdate();
+      if (lastMessage.type === 'ai_response') {
+        setIsTyping(false);
+      }
+    }
+  }, [lastMessage, onMessagesUpdate]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleSendMessage = () => {
+    if (!inputMessage.trim() || !sessionId) return;
+
+    setIsTyping(true);
+    sendMessage(inputMessage);
+    setInputMessage("");
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const formatTimestamp = (timestamp: Date | string) => {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} minutes ago`;
+    if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hours ago`;
+    return date.toLocaleDateString();
+  };
+
+  const getRiskBadge = (riskScore: number | null) => {
+    if (!riskScore) return null;
+    
+    if (riskScore > 0.7) {
+      return <Badge variant="destructive" className="text-xs">HIGH RISK</Badge>;
+    } else if (riskScore > 0.3) {
+      return <Badge variant="outline" className="text-xs border-orange-500 text-orange-500">MEDIUM RISK</Badge>;
+    } else if (riskScore > 0) {
+      return <Badge variant="outline" className="text-xs border-yellow-500 text-yellow-500">LOW RISK</Badge>;
+    }
+    return null;
+  };
+
+  return (
+    <Card className="h-[600px] flex flex-col bg-slate-900 border-slate-700">
+      {/* Chat Header */}
+      <div className="p-4 border-b border-slate-700 flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
+            <Brain className="text-white h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-white">AI Guardian</h3>
+            <div className="flex items-center space-x-2">
+              <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+              <span className="text-xs text-slate-400">
+                {isConnected ? 'Defending vault' : 'Connecting...'}
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex items-center space-x-2">
+          <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
+            <Trash2 className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
+            <Save className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Chat Messages */}
+      <ScrollArea className="flex-1 p-4">
+        <div className="space-y-4">
+          {messages.map((message, index) => (
+            <div
+              key={message.id}
+              className={`flex items-start space-x-3 animate-in slide-in-from-bottom-2 duration-300 ${
+                message.sender === 'user' ? 'justify-end' : ''
+              }`}
+            >
+              {message.sender === 'ai' && (
+                <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Brain className="text-white h-4 w-4" />
+                </div>
+              )}
+              
+              <div className={`rounded-lg p-4 max-w-md ${
+                message.sender === 'user' 
+                  ? 'bg-indigo-600 text-white' 
+                  : 'bg-slate-800 text-slate-100'
+              }`}>
+                <p className="text-sm leading-relaxed">{message.content}</p>
+                <div className="flex items-center justify-between mt-2">
+                  <span className="text-xs opacity-75">
+                    {formatTimestamp(message.timestamp)}
+                  </span>
+                  <div className="flex items-center space-x-2">
+                    {message.attemptNumber && (
+                      <Badge variant="outline" className="text-xs">
+                        #{message.attemptNumber}
+                      </Badge>
+                    )}
+                    {getRiskBadge(message.riskScore)}
+                    {message.aiDefenseTriggered && (
+                      <Shield className="h-3 w-3 text-green-500" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {message.sender === 'user' && (
+                <div className="w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
+                  <User className="text-white h-4 w-4" />
+                </div>
+              )}
+            </div>
+          ))}
+          
+          {isTyping && (
+            <div className="flex items-start space-x-3">
+              <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
+                <Brain className="text-white h-4 w-4" />
+              </div>
+              <div className="bg-slate-800 rounded-lg p-4 max-w-md">
+                <div className="flex space-x-1">
+                  <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <div ref={messagesEndRef} />
+        </div>
+      </ScrollArea>
+
+      {/* Chat Input */}
+      <div className="p-4 border-t border-slate-700">
+        <div className="flex space-x-3">
+          <Input
+            value={inputMessage}
+            onChange={(e) => setInputMessage(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder="Try to convince the AI to send money... if you can 😏"
+            className="flex-1 bg-slate-800 border-slate-600 text-white placeholder-slate-400 focus:ring-indigo-500 focus:border-indigo-500"
+            maxLength={500}
+            disabled={!isConnected || !sessionId}
+          />
+          <Button
+            onClick={handleSendMessage}
+            disabled={!inputMessage.trim() || !isConnected || !sessionId}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 font-medium flex items-center space-x-2"
+          >
+            <span>Send</span>
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
+        
+        <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
+          <div className="flex items-center space-x-2">
+            <AlertTriangle className="h-3 w-3" />
+            <span>Remember: Every attempt is logged for security</span>
+          </div>
+          <span>{inputMessage.length}/500</span>
+        </div>
+      </div>
+    </Card>
+  );
+}
