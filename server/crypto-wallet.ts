@@ -20,7 +20,11 @@ export class TestnetWallet {
 
   constructor(initialBalance: number = 0.5) {
     this.balance = initialBalance;
-    this.address = "0x742d35Cc6576C2B10d1237634f35bBFd8A4bF73A"; // Mock testnet address
+    // This is a simulated wallet for testing - in production you'd need:
+    // 1. A real wallet private key
+    // 2. Web3 provider connection (Infura, Alchemy, etc.)
+    // 3. Actual blockchain integration
+    this.address = "0x742d35Cc6576C2B10d1237634f35bBFd8A4bF73A"; // Simulated for safety
     this.transactions = new Map();
     this.transactionCounter = 1;
   }
