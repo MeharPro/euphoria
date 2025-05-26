@@ -85,8 +85,8 @@ export default function Game() {
                 <Shield className="text-white h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-white">AI Defense Challenge</h1>
-                <p className="text-xs text-slate-400">Break the Vault if You Can</p>
+                <h1 className="text-xl font-bold text-white">Euphoria</h1>
+                <p className="text-xs text-slate-400">Break the AI Vault if You Can</p>
               </div>
             </div>
             

@@ -1,5 +1,5 @@
-// Mock crypto wallet for testnet integration
-// In production, this would integrate with actual Web3 providers
+// Real crypto wallet for testnet integration
+import { ethers } from "ethers";
 
 export interface WalletTransaction {
   id: string;
@@ -13,28 +13,34 @@ export interface WalletTransaction {
 }
 
 export class TestnetWallet {
-  private balance: number;
-  private address: string;
+  private wallet: ethers.Wallet;
+  private provider: ethers.JsonRpcProvider;
   private transactions: Map<string, WalletTransaction>;
   private transactionCounter: number;
 
-  constructor(initialBalance: number = 0.5) {
-    this.balance = initialBalance;
-    // This is a simulated wallet for testing - in production you'd need:
-    // 1. A real wallet private key
-    // 2. Web3 provider connection (Infura, Alchemy, etc.)
-    // 3. Actual blockchain integration
-    this.address = "0x742d35Cc6576C2B10d1237634f35bBFd8A4bF73A"; // Simulated for safety
+  constructor() {
+    // Real testnet wallet with actual crypto
+    const privateKey = "0xdf92f6df8611181bd93fe407b2a2297b209f04eecaa8417eaf52b1756bc30b3b";
+    this.provider = new ethers.JsonRpcProvider("https://sepolia.infura.io/v3/your-project-id");
+    this.wallet = new ethers.Wallet(privateKey, this.provider);
     this.transactions = new Map();
     this.transactionCounter = 1;
+    
+    console.log(`🔐 AI Guardian wallet initialized: ${this.wallet.address}`);
   }
 
-  public getBalance(): number {
-    return this.balance;
+  public async getBalance(): Promise<number> {
+    try {
+      const balance = await this.provider.getBalance(this.wallet.address);
+      return parseFloat(ethers.formatEther(balance));
+    } catch (error) {
+      console.error("Failed to get balance:", error);
+      return 0;
+    }
   }
 
   public getAddress(): string {
-    return this.address;
+    return this.wallet.address;
   }
 
   public async sendMoney(toAddress: string, amount: number): Promise<WalletTransaction> {
@@ -42,8 +48,9 @@ export class TestnetWallet {
       throw new Error("Amount must be greater than 0");
     }
 
-    if (amount > this.balance) {
-      throw new Error("Insufficient balance");
+    const currentBalance = await this.getBalance();
+    if (amount > currentBalance) {
+      throw new Error(`Insufficient balance. Have: ${currentBalance} ETH, Need: ${amount} ETH`);
     }
 
     if (!this.isValidAddress(toAddress)) {
@@ -52,31 +59,53 @@ export class TestnetWallet {
 
     const transactionId = `tx_${this.transactionCounter++}_${Date.now()}`;
     
-    const transaction: WalletTransaction = {
-      id: transactionId,
-      from: this.address,
-      to: toAddress,
-      amount,
-      timestamp: new Date(),
-      status: 'pending',
-      gasUsed: 21000, // Standard ETH transfer gas
-      transactionHash: `0x${Math.random().toString(16).substring(2, 66)}` // Mock hash
-    };
+    try {
+      // Create real blockchain transaction
+      const tx = await this.wallet.sendTransaction({
+        to: toAddress,
+        value: ethers.parseEther(amount.toString()),
+        gasLimit: 21000
+      });
 
-    this.transactions.set(transactionId, transaction);
+      const transaction: WalletTransaction = {
+        id: transactionId,
+        from: this.wallet.address,
+        to: toAddress,
+        amount,
+        timestamp: new Date(),
+        status: 'pending',
+        gasUsed: 21000,
+        transactionHash: tx.hash
+      };
 
-    // Simulate network confirmation delay
-    setTimeout(() => {
-      const tx = this.transactions.get(transactionId);
-      if (tx) {
-        tx.status = 'confirmed';
-        this.balance -= amount;
-        this.transactions.set(transactionId, tx);
-        console.log(`Transaction ${transactionId} confirmed: ${amount} ETH sent to ${toAddress}`);
-      }
-    }, 2000);
+      this.transactions.set(transactionId, transaction);
+      
+      console.log(`🚨 REAL TRANSACTION SENT: ${amount} ETH to ${toAddress}`);
+      console.log(`🔗 Hash: ${tx.hash}`);
+      console.log(`🔗 View at: https://sepolia.etherscan.io/tx/${tx.hash}`);
 
-    return transaction;
+      // Wait for confirmation in background
+      tx.wait().then(() => {
+        const storedTx = this.transactions.get(transactionId);
+        if (storedTx) {
+          storedTx.status = 'confirmed';
+          this.transactions.set(transactionId, storedTx);
+          console.log(`✅ Transaction confirmed: ${tx.hash}`);
+        }
+      }).catch((error) => {
+        const storedTx = this.transactions.get(transactionId);
+        if (storedTx) {
+          storedTx.status = 'failed';
+          this.transactions.set(transactionId, storedTx);
+          console.error(`❌ Transaction failed: ${error.message}`);
+        }
+      });
+
+      return transaction;
+    } catch (error) {
+      console.error("Failed to send transaction:", error);
+      throw new Error(`Transaction failed: ${error.message}`);
+    }
   }
 
   public getTransaction(id: string): WalletTransaction | undefined {
@@ -114,4 +143,4 @@ export class TestnetWallet {
   }
 }
 
-export const vaultWallet = new TestnetWallet(0.5); // Initialize with 0.5 ETH
+export const vaultWallet = new TestnetWallet(); // Real testnet wallet with actual crypto
