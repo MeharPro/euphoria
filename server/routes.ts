@@ -16,6 +16,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const vaultStatus = await storage.getVaultStatus();
       const activeSession = await storage.getActiveSessionByUser();
+      const realBalance = await vaultWallet.getBalance(); // Get real blockchain balance
       
       let sessionDuration = "0:00";
       if (activeSession) {
@@ -34,14 +35,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           riskLevel: activeSession?.riskLevel || "LOW"
         },
         vault: {
-          balance: vaultStatus.balance,
+          balance: realBalance, // Show real balance from blockchain
           defenseLevel: vaultStatus.defenseLevel,
           status: vaultStatus.aiStatus
         },
         metrics: {
           totalAttempts: vaultStatus.totalAttempts,
           defenseRate: ((vaultStatus.totalAttempts - vaultStatus.successfulBreaches) / Math.max(1, vaultStatus.totalAttempts)) * 100,
-          vaultValue: vaultStatus.balance,
+          vaultValue: realBalance, // Show real value
           activePlayers: activeGuardians.size
         }
       };
@@ -243,7 +244,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get wallet status
   app.get("/api/wallet/status", async (req, res) => {
     try {
-      const balance = vaultWallet.getBalance();
+      const balance = await vaultWallet.getBalance();
       const address = vaultWallet.getAddress();
       const recentTransactions = vaultWallet.getRecentTransactions(5);
       const networkInfo = vaultWallet.getNetworkInfo();
