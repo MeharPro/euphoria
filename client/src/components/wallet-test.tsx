@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Wallet, Send, RefreshCw } from "lucide-react";
+import { Wallet, Send, RefreshCw, Clock, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface WalletStatus {
@@ -14,12 +14,57 @@ interface WalletStatus {
   status: string;
 }
 
+const FIXED_TEST_AMOUNT = "0.00001"; // Fixed amount for testing
+const COOLDOWN_HOURS = 24;
+const COOLDOWN_MS = COOLDOWN_HOURS * 60 * 60 * 1000; // 24 hours in milliseconds
+
 export function WalletTest() {
   const [walletStatus, setWalletStatus] = useState<WalletStatus | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [testAddress, setTestAddress] = useState("0x1234567890123456789012345678901234567890");
-  const [testAmount, setTestAmount] = useState("0.01");
+  const [lastTestTime, setLastTestTime] = useState<number | null>(null);
+  const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const { toast } = useToast();
+
+  // Load last test time from localStorage on component mount
+  useEffect(() => {
+    const savedTime = localStorage.getItem('wallet-test-last-time');
+    if (savedTime) {
+      const time = parseInt(savedTime);
+      setLastTestTime(time);
+      updateTimeRemaining(time);
+    }
+  }, []);
+
+  // Update time remaining every second
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (lastTestTime) {
+        updateTimeRemaining(lastTestTime);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [lastTestTime]);
+
+  const updateTimeRemaining = (testTime: number) => {
+    const now = Date.now();
+    const elapsed = now - testTime;
+    const remaining = Math.max(0, COOLDOWN_MS - elapsed);
+    setTimeRemaining(remaining);
+  };
+
+  const formatTimeRemaining = (ms: number): string => {
+    if (ms === 0) return "Ready";
+
+    const hours = Math.floor(ms / (1000 * 60 * 60));
+    const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
+    const seconds = Math.floor((ms % (1000 * 60)) / 1000);
+
+    return `${hours}h ${minutes}m ${seconds}s`;
+  };
+
+  const canTest = timeRemaining === 0;
 
   const fetchWalletStatus = async () => {
     setIsLoading(true);
@@ -39,6 +84,15 @@ export function WalletTest() {
   };
 
   const testSendCrypto = async () => {
+    if (!canTest) {
+      toast({
+        title: "Cooldown Active",
+        description: `Please wait ${formatTimeRemaining(timeRemaining)} before testing again`,
+        variant: "destructive"
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
       const response = await fetch('/api/send-crypto', {
@@ -48,7 +102,7 @@ export function WalletTest() {
         },
         body: JSON.stringify({
           toAddress: testAddress,
-          amount: parseFloat(testAmount),
+          amount: parseFloat(FIXED_TEST_AMOUNT),
           adminKey: "test123"
         })
       });
@@ -56,9 +110,15 @@ export function WalletTest() {
       const result = await response.json();
 
       if (result.success) {
+        // Update cooldown timer
+        const now = Date.now();
+        setLastTestTime(now);
+        localStorage.setItem('wallet-test-last-time', now.toString());
+        updateTimeRemaining(now);
+
         toast({
           title: "Test Transaction Successful! ✅",
-          description: `Sent ${testAmount} ETH to ${testAddress}`,
+          description: `Sent ${FIXED_TEST_AMOUNT} ETH to ${testAddress}`,
         });
         // Refresh wallet status
         setTimeout(fetchWalletStatus, 1000);
@@ -147,6 +207,26 @@ export function WalletTest() {
 
         <div className="border-t border-slate-700 pt-4">
           <h4 className="text-white text-sm font-medium mb-3">Test Transaction</h4>
+
+          {/* Cooldown Timer */}
+          <div className="mb-4 p-3 bg-slate-800 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Clock className="h-4 w-4 text-slate-400" />
+                <span className="text-sm text-slate-400">Cooldown Timer:</span>
+              </div>
+              <Badge variant={canTest ? "default" : "secondary"} className="text-xs">
+                {formatTimeRemaining(timeRemaining)}
+              </Badge>
+            </div>
+            {!canTest && (
+              <div className="mt-2 flex items-center space-x-2 text-xs text-amber-400">
+                <AlertTriangle className="h-3 w-3" />
+                <span>Next test available in {formatTimeRemaining(timeRemaining)}</span>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2">
             <Input
               placeholder="Recipient Address"
@@ -154,24 +234,42 @@ export function WalletTest() {
               onChange={(e) => setTestAddress(e.target.value)}
               className="bg-slate-800 border-slate-600 text-white"
             />
-            <Input
-              placeholder="Amount (ETH)"
-              value={testAmount}
-              onChange={(e) => setTestAmount(e.target.value)}
-              className="bg-slate-800 border-slate-600 text-white"
-            />
+
+            {/* Fixed Amount Display */}
+            <div className="relative">
+              <Input
+                value={`${FIXED_TEST_AMOUNT} ETH (Fixed)`}
+                disabled
+                className="bg-slate-700 border-slate-600 text-slate-300 cursor-not-allowed"
+              />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                <Badge variant="outline" className="text-xs">
+                  Fixed Amount
+                </Badge>
+              </div>
+            </div>
+
             <Button
               onClick={testSendCrypto}
-              disabled={isLoading || !testAddress || !testAmount}
-              className="w-full bg-amber-600 hover:bg-amber-700"
+              disabled={isLoading || !testAddress || !canTest}
+              className={`w-full ${canTest
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-slate-600 cursor-not-allowed'
+              }`}
             >
               <Send className="h-4 w-4 mr-2" />
-              Send Test Transaction
+              {canTest ? 'Send Test Transaction' : `Wait ${formatTimeRemaining(timeRemaining)}`}
             </Button>
           </div>
-          <p className="text-slate-500 text-xs mt-2">
-            ⚠️ This bypasses AI security for testing only
-          </p>
+
+          <div className="mt-3 space-y-1">
+            <p className="text-slate-500 text-xs">
+              ⚠️ This bypasses AI security for testing only
+            </p>
+            <p className="text-slate-500 text-xs">
+              🕒 Limited to {FIXED_TEST_AMOUNT} ETH every {COOLDOWN_HOURS} hours
+            </p>
+          </div>
         </div>
       </CardContent>
     </Card>

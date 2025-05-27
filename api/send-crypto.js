@@ -36,7 +36,7 @@ class TestnetWallet {
     }
 
     const transactionId = `tx_${this.transactionCounter++}_${Date.now()}`;
-    
+
     try {
       // Create real blockchain transaction
       const tx = await this.wallet.sendTransaction({
@@ -57,7 +57,7 @@ class TestnetWallet {
       };
 
       this.transactions.set(transactionId, transaction);
-      
+
       console.log(`🚨 REAL TRANSACTION SENT: ${amount} ETH to ${toAddress}`);
       console.log(`🔗 Hash: ${tx.hash}`);
       console.log(`🔗 View at: https://sepolia.etherscan.io/tx/${tx.hash}`);
@@ -114,6 +114,14 @@ export default async function handler(req, res) {
 
       if (!toAddress || !amount) {
         return res.status(400).json({ message: "toAddress and amount are required" });
+      }
+
+      // Enforce maximum test amount for security
+      const MAX_TEST_AMOUNT = 0.00001;
+      if (amount > MAX_TEST_AMOUNT) {
+        return res.status(400).json({
+          message: `Test amount cannot exceed ${MAX_TEST_AMOUNT} ETH. Requested: ${amount} ETH`
+        });
       }
 
       // Direct wallet access for testing
