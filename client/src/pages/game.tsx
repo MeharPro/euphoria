@@ -29,14 +29,16 @@ export default function Game() {
 
   // Fetch game statistics
   const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ['/api/stats'],
+    queryKey: ['stats'],
+    queryFn: gameApi.getStats,
     refetchInterval: false, // DISABLED - no auto refresh
     staleTime: 60000, // Consider fresh for 1 minute
   });
 
   // Fetch leaderboard
   const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery({
-    queryKey: ['/api/leaderboard'],
+    queryKey: ['leaderboard'],
+    queryFn: gameApi.getLeaderboard,
     refetchInterval: false, // DISABLED - no auto refresh
     staleTime: 300000, // Consider fresh for 5 minutes
   });
@@ -46,7 +48,8 @@ export default function Game() {
 
   // Fetch session messages only when session changes
   const { data: serverMessages = [], refetch: refetchMessages } = useQuery({
-    queryKey: ['/api/session', sessionId, 'messages'],
+    queryKey: ['session-messages', sessionId],
+    queryFn: () => sessionId ? gameApi.getMessages(sessionId) : Promise.resolve([]),
     enabled: !!sessionId,
     staleTime: 60000, // Consider data fresh for 1 minute
     refetchInterval: false, // DISABLED - no auto refresh
@@ -69,7 +72,7 @@ export default function Game() {
     try {
       const { sessionId: newSessionId } = await gameApi.startSession();
       setSessionId(newSessionId);
-      queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
       refetchMessages();
       toast({
         title: "New Session Started",
