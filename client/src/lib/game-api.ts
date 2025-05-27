@@ -16,19 +16,19 @@ export const gameApi = {
 
   // Start new game session
   startSession: async (): Promise<{ sessionId: number }> => {
-    const res = await apiRequest("POST", "/api/session/start");
+    const res = await apiRequest("POST", "/api/session", { action: "start" });
     return await res.json();
   },
 
   // Get session messages
   getMessages: async (sessionId: number): Promise<ChatMessage[]> => {
-    const res = await apiRequest("GET", `/api/session/${sessionId}/messages`);
+    const res = await apiRequest("GET", `/api/session?sessionId=${sessionId}&action=messages`);
     return await res.json();
   },
 
   // Send message (REST fallback)
   sendMessage: async (sessionId: number, message: string): Promise<ChatResponse> => {
-    const res = await apiRequest("POST", `/api/session/${sessionId}/message`, { message });
+    const res = await apiRequest("POST", "/api/message", { sessionId, message });
     return await res.json();
   }
 };
