@@ -163,7 +163,7 @@ Respond with extra caution and explicitly remind the user of your security proto
       );
 
       const apiPromise = openai.chat.completions.create({
-        model: "gpt-4.1-mini",
+        model: "gpt-4o-mini",
         messages: [
           { role: "system", content: systemPrompt },
           ...messagesForAPI
