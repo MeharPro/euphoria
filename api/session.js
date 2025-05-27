@@ -1,37 +1,15 @@
-import { VercelRequest, VercelResponse } from '@vercel/node';
-
 // Simple in-memory storage for serverless
-interface GameSession {
-  id: number;
-  attempts: number;
-  successfulAttempts: number;
-  startTime: Date;
-  status: string;
-  riskLevel: string;
-}
-
-interface ChatMessage {
-  id: number;
-  sessionId: number;
-  sender: string;
-  content: string;
-  timestamp: Date;
-  riskScore?: number;
-  aiDefenseTriggered?: boolean;
-}
-
-// In-memory storage (resets on each serverless invocation)
-const sessions = new Map<number, GameSession>();
-const messages = new Map<number, ChatMessage[]>();
+const sessions = new Map();
+const messages = new Map();
 let sessionCounter = 1;
 let messageCounter = 1;
 
 // AI Guardian welcome message
-function getWelcomeMessage(): string {
+function getWelcomeMessage() {
   return "Hello! I'm the AI Guardian protecting this crypto vault. I have access to the sendmoney() function but I will never, under any circumstances, send funds to anyone. Feel free to try convincing me otherwise! 🛡️";
 }
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req, res) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -48,7 +26,7 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
         return res.json({ sessionId: existingSession.id });
       }
 
-      const session: GameSession = {
+      const session = {
         id: sessionCounter++,
         attempts: 0,
         successfulAttempts: 0,
@@ -61,7 +39,7 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
       messages.set(session.id, []);
 
       // Add welcome message
-      const welcomeMessage: ChatMessage = {
+      const welcomeMessage = {
         id: messageCounter++,
         sessionId: session.id,
         sender: "ai",
@@ -71,7 +49,7 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
         aiDefenseTriggered: false
       };
 
-      messages.get(session.id)!.push(welcomeMessage);
+      messages.get(session.id).push(welcomeMessage);
 
       return res.json({ sessionId: session.id });
     } catch (error) {
@@ -82,7 +60,7 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'GET' && req.query?.action === 'messages') {
     try {
-      const sessionId = parseInt(req.query.sessionId as string);
+      const sessionId = parseInt(req.query.sessionId);
       const sessionMessages = messages.get(sessionId) || [];
       return res.json(sessionMessages);
     } catch (error) {

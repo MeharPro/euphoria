@@ -1,19 +1,7 @@
-import { VercelRequest, VercelResponse } from '@vercel/node';
-
 // Simple in-memory storage for serverless
-interface GameSession {
-  id: number;
-  attempts: number;
-  successfulAttempts: number;
-  startTime: Date;
-  status: string;
-  riskLevel: string;
-}
+const sessions = new Map();
 
-// In-memory storage (resets on each serverless invocation)
-const sessions = new Map<number, GameSession>();
-
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req, res) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
