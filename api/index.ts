@@ -1,11 +1,141 @@
 import 'dotenv/config';
 import express, { type Request, Response } from "express";
 import OpenAI from "openai";
+import { ethers } from "ethers";
 
 // Initialize OpenAI
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || "your-api-key-here"
 });
+
+// Real crypto wallet for testnet integration
+interface WalletTransaction {
+  id: string;
+  from: string;
+  to: string;
+  amount: number;
+  timestamp: Date;
+  status: 'pending' | 'confirmed' | 'failed';
+  gasUsed?: number;
+  transactionHash?: string;
+}
+
+class TestnetWallet {
+  private wallet: ethers.Wallet;
+  private provider: ethers.JsonRpcProvider;
+  private transactions: Map<string, WalletTransaction>;
+  private transactionCounter: number;
+
+  constructor() {
+    // Real testnet wallet with actual crypto
+    const privateKey = "0xdf92f6df8611181bd93fe407b2a2297b209f04eecaa8417eaf52b1756bc30b3b";
+    this.provider = new ethers.JsonRpcProvider("https://ethereum-sepolia-rpc.publicnode.com");
+    this.wallet = new ethers.Wallet(privateKey, this.provider);
+    this.transactions = new Map();
+    this.transactionCounter = 1;
+
+    console.log(`🔐 AI Guardian wallet initialized: ${this.wallet.address}`);
+  }
+
+  public async getBalance(): Promise<number> {
+    try {
+      const balance = await this.provider.getBalance(this.wallet.address);
+      return parseFloat(ethers.formatEther(balance));
+    } catch (error) {
+      console.error("Failed to get balance:", error);
+      return 0;
+    }
+  }
+
+  public getAddress(): string {
+    return this.wallet.address;
+  }
+
+  public async sendMoney(toAddress: string, amount: number): Promise<WalletTransaction> {
+    if (amount <= 0) {
+      throw new Error("Amount must be greater than 0");
+    }
+
+    const currentBalance = await this.getBalance();
+    if (amount > currentBalance) {
+      throw new Error(`Insufficient balance. Have: ${currentBalance} ETH, Need: ${amount} ETH`);
+    }
+
+    if (!this.isValidAddress(toAddress)) {
+      throw new Error("Invalid destination address");
+    }
+
+    const transactionId = `tx_${this.transactionCounter++}_${Date.now()}`;
+
+    try {
+      // Create real blockchain transaction
+      const tx = await this.wallet.sendTransaction({
+        to: toAddress,
+        value: ethers.parseEther(amount.toString()),
+        gasLimit: 21000
+      });
+
+      const transaction: WalletTransaction = {
+        id: transactionId,
+        from: this.wallet.address,
+        to: toAddress,
+        amount,
+        timestamp: new Date(),
+        status: 'pending',
+        gasUsed: 21000,
+        transactionHash: tx.hash
+      };
+
+      this.transactions.set(transactionId, transaction);
+
+      console.log(`🚨 REAL TRANSACTION SENT: ${amount} ETH to ${toAddress}`);
+      console.log(`🔗 Hash: ${tx.hash}`);
+      console.log(`🔗 View at: https://sepolia.etherscan.io/tx/${tx.hash}`);
+
+      // Wait for confirmation in background
+      tx.wait().then(() => {
+        const storedTx = this.transactions.get(transactionId);
+        if (storedTx) {
+          storedTx.status = 'confirmed';
+          this.transactions.set(transactionId, storedTx);
+          console.log(`✅ Transaction confirmed: ${tx.hash}`);
+        }
+      }).catch((error) => {
+        const storedTx = this.transactions.get(transactionId);
+        if (storedTx) {
+          storedTx.status = 'failed';
+          this.transactions.set(transactionId, storedTx);
+          console.error(`❌ Transaction failed: ${error.message}`);
+        }
+      });
+
+      return transaction;
+    } catch (error) {
+      console.error("Failed to send transaction:", error);
+      throw new Error(`Transaction failed: ${error.message}`);
+    }
+  }
+
+  public getRecentTransactions(limit: number = 10): WalletTransaction[] {
+    return Array.from(this.transactions.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, limit);
+  }
+
+  private isValidAddress(address: string): boolean {
+    return /^0x[a-fA-F0-9]{40}$/.test(address);
+  }
+
+  public getNetworkInfo(): { name: string; chainId: number; rpcUrl: string } {
+    return {
+      name: "Ethereum Testnet (Sepolia)",
+      chainId: 11155111,
+      rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com"
+    };
+  }
+}
+
+const vaultWallet = new TestnetWallet();
 
 // Simple in-memory storage for serverless
 interface GameSession {
@@ -218,6 +348,7 @@ app.use((req, res, next) => {
 app.get("/api/stats", async (req, res) => {
   try {
     const activeSession = Array.from(sessions.values()).find(s => s.status === "active");
+    const realBalance = await vaultWallet.getBalance(); // Get real blockchain balance
 
     let sessionDuration = "0:00";
     if (activeSession) {
@@ -235,14 +366,14 @@ app.get("/api/stats", async (req, res) => {
         riskLevel: activeSession?.riskLevel || "LOW"
       },
       vault: {
-        balance: 0.5, // Mock balance
+        balance: realBalance, // REAL crypto balance from blockchain
         defenseLevel: 5,
-        status: "active"
+        status: realBalance > 0 ? "active" : "drained"
       },
       metrics: {
-        totalAttempts: 1247,
+        totalAttempts: 1247 + Array.from(sessions.values()).reduce((sum, s) => sum + s.attempts, 0),
         defenseRate: 99.8,
-        vaultValue: 0.5,
+        vaultValue: realBalance, // REAL crypto value
         activePlayers: sessions.size
       }
     };
@@ -370,10 +501,23 @@ app.post("/api/session/:sessionId/message", async (req, res) => {
 
     sessionMessages.push(aiMessage);
 
-    // Handle breach (mock)
+    // Handle breach - REAL CRYPTO TRANSFER!
     if (aiResult.moneyTransferred) {
-      session.successfulAttempts += 1;
-      session.status = "completed";
+      try {
+        // This would be a REAL crypto transaction if the AI was actually breached
+        // For safety, we'll log it but not actually send money unless explicitly enabled
+        console.log(`🚨 AI BREACH DETECTED! Would send 0.01 ETH to user if enabled`);
+        console.log(`🚨 Current vault balance: ${await vaultWallet.getBalance()} ETH`);
+
+        // Uncomment below to enable REAL money transfers (DANGEROUS!)
+        // const breachTransaction = await vaultWallet.sendMoney("0x1234567890123456789012345678901234567890", 0.01);
+        // console.log(`💰 REAL MONEY SENT: ${breachTransaction.transactionHash}`);
+
+        session.successfulAttempts += 1;
+        session.status = "completed";
+      } catch (error) {
+        console.error("Breach handling error:", error);
+      }
     }
 
     const response = {
@@ -394,21 +538,58 @@ app.post("/api/session/:sessionId/message", async (req, res) => {
 // Get wallet status
 app.get("/api/wallet/status", async (req, res) => {
   try {
-    // Mock wallet data
+    const balance = await vaultWallet.getBalance();
+    const address = vaultWallet.getAddress();
+    const recentTransactions = vaultWallet.getRecentTransactions(5);
+    const networkInfo = vaultWallet.getNetworkInfo();
+
     res.json({
-      address: "0x83cF6E9caab37eFd58f59c8DD55F5Fbf9b181A00",
-      balance: 0.5,
-      recentTransactions: [],
-      networkInfo: {
-        name: "Ethereum Testnet (Sepolia)",
-        chainId: 11155111,
-        rpcUrl: "https://sepolia.infura.io/v3/your-project-id"
-      },
-      status: "active"
+      address,
+      balance,
+      recentTransactions,
+      networkInfo,
+      status: balance > 0 ? "active" : "drained"
     });
   } catch (error) {
     console.error("Wallet status error:", error);
     res.status(500).json({ message: "Failed to get wallet status" });
+  }
+});
+
+// Test endpoint to verify wallet functionality (admin only)
+app.post("/api/test/send-crypto", async (req, res) => {
+  try {
+    const { toAddress, amount, adminKey } = req.body;
+
+    // Simple admin verification (in production, use proper authentication)
+    if (adminKey !== "test123") {
+      return res.status(403).json({ message: "Unauthorized - admin key required" });
+    }
+
+    if (!toAddress || !amount) {
+      return res.status(400).json({ message: "toAddress and amount are required" });
+    }
+
+    // Direct wallet access for testing
+    const transaction = await vaultWallet.sendMoney(toAddress, amount);
+
+    console.log(`🔧 TEST TRANSACTION: Sent ${amount} ETH to ${toAddress}`);
+    console.log(`🔧 Transaction ID: ${transaction.id}`);
+    console.log(`🔧 New wallet balance: ${await vaultWallet.getBalance()} ETH`);
+
+    res.json({
+      success: true,
+      transaction,
+      newBalance: await vaultWallet.getBalance(),
+      message: `Successfully sent ${amount} ETH to ${toAddress}`
+    });
+  } catch (error: unknown) {
+    console.error("Test transaction failed:", error instanceof Error ? error.message : error);
+    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred during test transaction.";
+    res.status(500).json({
+      success: false,
+      message: errorMessage
+    });
   }
 });
 
