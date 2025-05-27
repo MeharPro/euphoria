@@ -24,7 +24,7 @@ export function WalletTest() {
   const fetchWalletStatus = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/wallet/status');
+      const response = await fetch('/api/wallet-status');
       const data = await response.json();
       setWalletStatus(data);
     } catch (error) {
@@ -41,7 +41,7 @@ export function WalletTest() {
   const testSendCrypto = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/test/send-crypto', {
+      const response = await fetch('/api/send-crypto', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -54,7 +54,7 @@ export function WalletTest() {
       });
 
       const result = await response.json();
-      
+
       if (result.success) {
         toast({
           title: "Test Transaction Successful! ✅",
@@ -90,8 +90,8 @@ export function WalletTest() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex space-x-2">
-          <Button 
-            onClick={fetchWalletStatus} 
+          <Button
+            onClick={fetchWalletStatus}
             disabled={isLoading}
             className="bg-indigo-600 hover:bg-indigo-700"
           >
@@ -160,7 +160,7 @@ export function WalletTest() {
               onChange={(e) => setTestAmount(e.target.value)}
               className="bg-slate-800 border-slate-600 text-white"
             />
-            <Button 
+            <Button
               onClick={testSendCrypto}
               disabled={isLoading || !testAddress || !testAmount}
               className="w-full bg-amber-600 hover:bg-amber-700"
