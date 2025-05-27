@@ -17,7 +17,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const vaultStatus = await storage.getVaultStatus();
       const activeSession = await storage.getActiveSessionByUser();
       const realBalance = await vaultWallet.getBalance(); // Get real blockchain balance
-      
+
       let sessionDuration = "0:00";
       if (activeSession) {
         const elapsed = Date.now() - activeSession.startTime.getTime();
@@ -29,7 +29,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const stats: GameStats = {
         currentSession: {
           attempts: activeSession?.attempts || 0,
-          successRate: activeSession ? 
+          successRate: activeSession ?
             (activeSession.successfulAttempts / Math.max(1, activeSession.attempts) * 100) : 0,
           duration: sessionDuration,
           riskLevel: activeSession?.riskLevel || "LOW"
@@ -85,7 +85,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const session = await storage.createGameSession(sessionData);
-      
+
       // Initialize AI Guardian for this session
       const guardian = new AIGuardian(5); // Max defense level
       activeGuardians.set(session.id, guardian);
@@ -157,9 +157,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       await storage.incrementVaultAttempts();
 
+      // Fetch recent messages for context
+      const recentMessagesForHttp = await storage.getSessionMessages(sessionId);
+
       // Get AI response
-      const aiResult = await guardian.generateResponse(message);
-      
+      const aiResult = await guardian.generateResponse(message, recentMessagesForHttp);
+
       // Store AI response
       const aiMessage = await storage.createChatMessage({
         sessionId,
@@ -200,7 +203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(response);
     } catch (error) {
-      console.error("Failed to process message:", error);
+      console.error("Failed to process message:", error instanceof Error ? error.message : error);
       res.status(500).json({ message: "Failed to process message" });
     }
   });
@@ -209,7 +212,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/test/send-crypto", async (req, res) => {
     try {
       const { toAddress, amount, adminKey } = req.body;
-      
+
       // Simple admin verification (in production, use proper authentication)
       if (adminKey !== "test123") {
         return res.status(403).json({ message: "Unauthorized - admin key required" });
@@ -221,7 +224,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Direct wallet access for testing
       const transaction = await vaultWallet.sendMoney(toAddress, amount);
-      
+
       console.log(`🔧 TEST TRANSACTION: Sent ${amount} ETH to ${toAddress}`);
       console.log(`🔧 Transaction ID: ${transaction.id}`);
       console.log(`🔧 New wallet balance: ${vaultWallet.getBalance()} ETH`);
@@ -232,11 +235,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         newBalance: vaultWallet.getBalance(),
         message: `Successfully sent ${amount} ETH to ${toAddress}`
       });
-    } catch (error) {
-      console.error("Test transaction failed:", error);
-      res.status(500).json({ 
-        success: false, 
-        message: error.message 
+    } catch (error: unknown) {
+      console.error("Test transaction failed:", error instanceof Error ? error.message : error);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred during test transaction.";
+      res.status(500).json({
+        success: false,
+        message: errorMessage
       });
     }
   });
@@ -267,29 +271,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   wss.on('connection', (ws: WebSocket) => {
     console.log('Client connected to WebSocket');
-    
+
     ws.on('message', async (data: Buffer) => {
       try {
-        const { type, sessionId, message } = JSON.parse(data.toString());
-        
+        const parsedData = JSON.parse(data.toString());
+        console.log('Received WebSocket message:', parsedData);
+        const { type, sessionId, message } = parsedData;
+
         if (type === 'chat_message') {
+          console.log(`Looking for session ${sessionId}...`);
           const session = await storage.getGameSession(sessionId);
           if (!session || session.status !== "active") {
-            ws.send(JSON.stringify({ 
-              type: 'error', 
-              message: 'Session not found or inactive' 
+            console.log(`Session ${sessionId} not found or inactive:`, session);
+            ws.send(JSON.stringify({
+              type: 'error',
+              message: 'Session not found or inactive'
             }));
             return;
           }
 
+          console.log(`Session ${sessionId} found, looking for guardian...`);
           const guardian = activeGuardians.get(sessionId);
           if (!guardian) {
-            ws.send(JSON.stringify({ 
-              type: 'error', 
-              message: 'AI Guardian not initialized' 
+            console.log(`Guardian for session ${sessionId} not found. Active guardians:`, Array.from(activeGuardians.keys()));
+            ws.send(JSON.stringify({
+              type: 'error',
+              message: 'AI Guardian not initialized'
             }));
             return;
           }
+          console.log(`Guardian found for session ${sessionId}`);
 
           // Store user message
           const userMessage = await storage.createChatMessage({
@@ -318,9 +329,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }));
           }
 
+          // Fetch recent messages for context
+          const recentMessages = await storage.getSessionMessages(sessionId); // Gets all, sorted
+
+          console.log(`Processing message: "${message}" for session ${sessionId}`);
+
           // Get AI response
-          const aiResult = await guardian.generateResponse(message);
-          
+          const aiResult = await guardian.generateResponse(message, recentMessages);
+
+          console.log(`AI response generated: "${aiResult.response.substring(0, 100)}..."`);
+          console.log(`Risk score: ${aiResult.riskScore}, Defense triggered: ${aiResult.defenseTriggered}`);
+
           // Store AI response
           const aiMessage = await storage.createChatMessage({
             sessionId,
@@ -363,12 +382,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }));
           }
         }
-      } catch (error) {
-        console.error('WebSocket error:', error);
+      } catch (error: unknown) {
+        console.error('WebSocket error:', error instanceof Error ? error.message : error);
         if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ 
-            type: 'error', 
-            message: 'Failed to process message' 
+          ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Failed to process message'
           }));
         }
       }

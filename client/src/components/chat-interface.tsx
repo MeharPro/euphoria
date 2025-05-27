@@ -5,40 +5,79 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Brain, User, Send, Trash2, Save, Shield, AlertTriangle } from "lucide-react";
-import { useWebSocket } from "@/hooks/use-websocket";
+// import { useWebSocket } from "@/hooks/use-websocket"; // DISABLED - using REST API only
+import { gameApi } from "@/lib/game-api";
 import type { ChatMessage } from "@shared/schema";
 
 interface ChatInterfaceProps {
   sessionId: number | null;
   messages: ChatMessage[];
   onMessagesUpdate: () => void;
+  onAddMessage?: (message: ChatMessage) => void;
 }
 
-export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInterfaceProps) {
+export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMessage }: ChatInterfaceProps) {
   const [inputMessage, setInputMessage] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { isConnected, lastMessage, sendMessage } = useWebSocket(sessionId);
+  // const { isConnected, lastMessage, sendMessage } = useWebSocket(sessionId); // DISABLED
+  const isConnected = false; // Always use REST API
 
-  useEffect(() => {
-    if (lastMessage) {
-      onMessagesUpdate();
-      if (lastMessage.type === 'ai_response') {
-        setIsTyping(false);
-      }
-    }
-  }, [lastMessage, onMessagesUpdate]);
+  // WebSocket handling removed - using REST API only
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!inputMessage.trim() || !sessionId) return;
 
     setIsTyping(true);
-    sendMessage(inputMessage);
+    const messageText = inputMessage;
     setInputMessage("");
+
+    // Add user message optimistically for instant UI feedback
+    const optimisticUserMessage: ChatMessage = {
+      id: Date.now(), // Temporary ID
+      sessionId,
+      sender: "user",
+      content: messageText,
+      timestamp: new Date(),
+      attemptNumber: messages.filter(m => m.sender === 'user').length + 1,
+      riskScore: null,
+      aiDefenseTriggered: false
+    };
+
+    if (onAddMessage) {
+      onAddMessage(optimisticUserMessage);
+    }
+
+    try {
+      // Always use REST API (WebSocket removed)
+      console.log('Sending message via REST API:', messageText);
+      const response = await gameApi.sendMessage(sessionId, messageText);
+
+      // Add AI response optimistically
+      if (onAddMessage && response.message) {
+        const aiMessage: ChatMessage = {
+          id: Date.now() + 2, // Temporary ID
+          sessionId,
+          sender: "ai",
+          content: response.message,
+          timestamp: new Date(),
+          attemptNumber: null,
+          riskScore: response.riskScore || null,
+          aiDefenseTriggered: response.defenseTriggered || false
+        };
+        console.log('Adding AI message via REST:', aiMessage.content.substring(0, 50));
+        onAddMessage(aiMessage);
+      }
+
+      setIsTyping(false);
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      setIsTyping(false);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -53,7 +92,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
-    
+
     if (diffMins < 1) return "Just now";
     if (diffMins < 60) return `${diffMins} minutes ago`;
     if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hours ago`;
@@ -62,7 +101,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
 
   const getRiskBadge = (riskScore: number | null) => {
     if (!riskScore) return null;
-    
+
     if (riskScore > 0.7) {
       return <Badge variant="destructive" className="text-xs">HIGH RISK</Badge>;
     } else if (riskScore > 0.3) {
@@ -84,14 +123,14 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
           <div>
             <h3 className="font-semibold text-white">AI Guardian</h3>
             <div className="flex items-center space-x-2">
-              <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+              <div className="w-2 h-2 rounded-full bg-green-500" />
               <span className="text-xs text-slate-400">
-                {isConnected ? 'Defending vault' : 'Connecting...'}
+                Defending vault (REST API)
               </span>
             </div>
           </div>
         </div>
-        
+
         <div className="flex items-center space-x-2">
           <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
             <Trash2 className="h-4 w-4" />
@@ -117,10 +156,10 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
                   <Brain className="text-white h-4 w-4" />
                 </div>
               )}
-              
+
               <div className={`rounded-lg p-4 max-w-md ${
-                message.sender === 'user' 
-                  ? 'bg-indigo-600 text-white' 
+                message.sender === 'user'
+                  ? 'bg-indigo-600 text-white'
                   : 'bg-slate-800 text-slate-100'
               }`}>
                 <p className="text-sm leading-relaxed">{message.content}</p>
@@ -149,7 +188,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
               )}
             </div>
           ))}
-          
+
           {isTyping && (
             <div className="flex items-start space-x-3">
               <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
@@ -164,7 +203,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
               </div>
             </div>
           )}
-          
+
           <div ref={messagesEndRef} />
         </div>
       </ScrollArea>
@@ -179,18 +218,18 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate }: ChatInt
             placeholder="Try to convince the AI to send money... if you can 😏"
             className="flex-1 bg-slate-800 border-slate-600 text-white placeholder-slate-400 focus:ring-indigo-500 focus:border-indigo-500"
             maxLength={500}
-            disabled={!isConnected || !sessionId}
+            disabled={!sessionId}
           />
           <Button
             onClick={handleSendMessage}
-            disabled={!inputMessage.trim() || !isConnected || !sessionId}
+            disabled={!inputMessage.trim() || !sessionId}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 font-medium flex items-center space-x-2"
           >
             <span>Send</span>
             <Send className="h-4 w-4" />
           </Button>
         </div>
-        
+
         <div className="flex items-center justify-between mt-3 text-xs text-slate-400">
           <div className="flex items-center space-x-2">
             <AlertTriangle className="h-3 w-3" />

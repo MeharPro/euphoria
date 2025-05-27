@@ -12,27 +12,57 @@ import { Shield, Menu, HelpCircle, Bug } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Game() {
-  const [sessionId, setSessionId] = useState<number | null>(null);
+  const [sessionId, setSessionId] = useState<number | null>(() => {
+    // Try to restore session from localStorage
+    const saved = localStorage.getItem('crypto-challenge-session');
+    return saved ? parseInt(saved) : null;
+  });
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  // Save session to localStorage whenever it changes
+  useEffect(() => {
+    if (sessionId) {
+      localStorage.setItem('crypto-challenge-session', sessionId.toString());
+    }
+  }, [sessionId]);
 
   // Fetch game statistics
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/stats'],
-    refetchInterval: 5000, // Refresh every 5 seconds
+    refetchInterval: false, // DISABLED - no auto refresh
+    staleTime: 60000, // Consider fresh for 1 minute
   });
 
   // Fetch leaderboard
   const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery({
     queryKey: ['/api/leaderboard'],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: false, // DISABLED - no auto refresh
+    staleTime: 300000, // Consider fresh for 5 minutes
   });
 
-  // Fetch session messages
-  const { data: messages = [], refetch: refetchMessages } = useQuery({
+  // Local message state for real-time updates
+  const [localMessages, setLocalMessages] = useState<any[]>([]);
+
+  // Fetch session messages only when session changes
+  const { data: serverMessages = [], refetch: refetchMessages } = useQuery({
     queryKey: ['/api/session', sessionId, 'messages'],
     enabled: !!sessionId,
+    staleTime: 60000, // Consider data fresh for 1 minute
+    refetchInterval: false, // DISABLED - no auto refresh
+    refetchOnWindowFocus: false, // DISABLED - no refetch on focus
   });
+
+  // Sync server messages with local state (prevent duplicates)
+  useEffect(() => {
+    if (serverMessages.length > 0) {
+      // Only update if server has more messages than local state
+      // This prevents overwriting optimistic updates with older server data
+      if (serverMessages.length > localMessages.length) {
+        setLocalMessages(serverMessages);
+      }
+    }
+  }, [serverMessages, localMessages.length]);
 
   // Start new session
   const startNewSession = async () => {
@@ -56,14 +86,45 @@ export default function Game() {
 
 
 
-  // Initialize session on load
+  // Initialize session on load only if no session exists
   useEffect(() => {
-    startNewSession();
+    if (!sessionId) {
+      startNewSession();
+    }
   }, []);
 
   const handleMessagesUpdate = () => {
+    // Only refetch if really needed - use sparingly
     refetchMessages();
-    queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
+    // Don't invalidate stats on every message - too expensive
+    // queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
+  };
+
+  // Add message optimistically for instant UI updates (with deduplication)
+  const addMessageOptimistically = (message: any) => {
+    setLocalMessages(prev => {
+      // Check if message already exists (by content and timestamp)
+      const exists = prev.some(m =>
+        m.content === message.content &&
+        m.sender === message.sender &&
+        Math.abs(new Date(m.timestamp).getTime() - new Date(message.timestamp).getTime()) < 5000 // Within 5 seconds
+      );
+
+      if (exists) {
+        console.log('Duplicate message prevented:', message.content.substring(0, 50));
+        return prev; // Don't add duplicate
+      }
+
+      return [...prev, message];
+    });
+  };
+
+  // Clear session and start fresh
+  const clearSession = () => {
+    localStorage.removeItem('crypto-challenge-session');
+    setSessionId(null);
+    setLocalMessages([]);
+    startNewSession();
   };
 
   return (
@@ -81,8 +142,16 @@ export default function Game() {
                 <p className="text-xs text-slate-400">Break the AI Vault if You Can</p>
               </div>
             </div>
-            
+
             <nav className="hidden md:flex items-center space-x-6">
+              <Button
+                onClick={clearSession}
+                variant="outline"
+                size="sm"
+                className="text-slate-300 border-slate-600 hover:bg-slate-800"
+              >
+                New Chat
+              </Button>
               <a href="#" className="text-slate-300 hover:text-white transition-colors">
                 How It Works
               </a>
@@ -93,7 +162,7 @@ export default function Game() {
                 Rules
               </a>
             </nav>
-            
+
             <Button variant="ghost" className="md:hidden text-slate-300">
               <Menu className="h-5 w-5" />
             </Button>
@@ -113,8 +182,9 @@ export default function Game() {
           <div className="lg:col-span-2">
             <ChatInterface
               sessionId={sessionId}
-              messages={messages}
+              messages={localMessages}
               onMessagesUpdate={handleMessagesUpdate}
+              onAddMessage={addMessageOptimistically}
             />
           </div>
 
