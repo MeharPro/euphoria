@@ -1,8 +1,16 @@
-// Simple in-memory storage for serverless
+// Simple in-memory storage for serverless (note: this resets on each function invocation)
+// In a real app, you'd use a database or persistent storage
 const sessions = new Map();
 const messages = new Map();
-let sessionCounter = 1;
-let messageCounter = 1;
+
+// Use timestamp-based IDs to avoid conflicts
+function generateSessionId() {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+function generateMessageId() {
+  return Date.now() + Math.floor(Math.random() * 10000);
+}
 
 // AI Guardian welcome message
 function getWelcomeMessage() {
@@ -27,7 +35,7 @@ export default function handler(req, res) {
       }
 
       const session = {
-        id: sessionCounter++,
+        id: generateSessionId(),
         attempts: 0,
         successfulAttempts: 0,
         startTime: new Date(),
@@ -40,7 +48,7 @@ export default function handler(req, res) {
 
       // Add welcome message
       const welcomeMessage = {
-        id: messageCounter++,
+        id: generateMessageId(),
         sessionId: session.id,
         sender: "ai",
         content: getWelcomeMessage(),
