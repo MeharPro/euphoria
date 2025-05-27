@@ -57,7 +57,8 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
     try {
       // Always use REST API (WebSocket removed)
       console.log('Sending message via REST API:', messageText);
-      const response = await gameApi.sendMessage(sessionId, messageText);
+      console.log('Sending message history with', messages.length, 'previous messages');
+      const response = await gameApi.sendMessage(sessionId, messageText, messages);
 
       // Add AI response optimistically
       if (onAddMessage && response.message) {

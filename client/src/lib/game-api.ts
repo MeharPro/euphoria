@@ -27,8 +27,12 @@ export const gameApi = {
   },
 
   // Send message (REST fallback)
-  sendMessage: async (sessionId: number, message: string): Promise<ChatResponse> => {
-    const res = await apiRequest("POST", "/api/message", { sessionId, message });
+  sendMessage: async (sessionId: number, message: string, messageHistory?: any[]): Promise<ChatResponse> => {
+    const res = await apiRequest("POST", "/api/message", {
+      sessionId,
+      message,
+      messageHistory: messageHistory || []
+    });
     return await res.json();
   }
 };
