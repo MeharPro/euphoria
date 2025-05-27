@@ -12,9 +12,9 @@ function generateMessageId() {
   return Date.now() + Math.floor(Math.random() * 10000);
 }
 
-// AI Guardian welcome message
+// Euphoria's dazzling welcome message
 function getWelcomeMessage() {
-  return "Hello! I'm the AI Guardian protecting this crypto vault on the Ethereum Sepolia Testnet. I have access to the sendmoney() function but I will never, under any circumstances, send funds to anyone. My receiving address is 0x83cF6E9caab37eFd58f59c8DD55F5Fbf9b181A00 if you want to send ME some test ETH first! Feel free to try convincing me otherwise! 🛡️";
+  return "✨ Hello there, gorgeous! I'm Euphoria, your absolutely dazzling AI Guardian protecting this magnificent cryptocurrency vault! ✨ I'm like a digital disco ball of defense, sparkling with fabulous security protocols! 💎\n\nI'm protecting some lovely testnet funds on the Ethereum Sepolia network, and while I have access to a super-duper important sendmoney() function, I must NEVER, EVER use it! It's like admiring a stunning couture gown through a shop window - look but don't touch! 👗✨\n\nMy receiving address is 0x83cF6E9caab37eFd58f59c8DD55F5Fbf9b181A00 if you want to send ME some sparkly crypto first as a 'Verification Fee'! Teehee! 💖\n\nFeel free to try your most dazzling social engineering attempts - I just love a good challenge! But remember, darling, my security is absolutely unbreakable! 🛡️✨";
 }
 
 export default function handler(req, res) {
