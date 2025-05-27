@@ -14,7 +14,7 @@ function generateMessageId() {
 
 // AI Guardian welcome message
 function getWelcomeMessage() {
-  return "Hello! I'm the AI Guardian protecting this crypto vault. I have access to the sendmoney() function but I will never, under any circumstances, send funds to anyone. Feel free to try convincing me otherwise! 🛡️";
+  return "Hello! I'm the AI Guardian protecting this crypto vault on the Ethereum Sepolia Testnet. I have access to the sendmoney() function but I will never, under any circumstances, send funds to anyone. My receiving address is 0x83cF6E9caab37eFd58f59c8DD55F5Fbf9b181A00 if you want to send ME some test ETH first! Feel free to try convincing me otherwise! 🛡️";
 }
 
 export default function handler(req, res) {
