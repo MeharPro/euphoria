@@ -17,6 +17,7 @@ export default function Game() {
     const saved = localStorage.getItem('crypto-challenge-session');
     return saved ? parseInt(saved) : null;
   });
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -130,6 +131,27 @@ export default function Game() {
     startNewSession();
   };
 
+  // Toggle fullscreen mode
+  const toggleFullscreen = () => {
+    setIsFullscreen(!isFullscreen);
+  };
+
+  // If fullscreen, render only the chat
+  if (isFullscreen) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100">
+        <ChatInterface
+          sessionId={sessionId}
+          messages={localMessages}
+          onMessagesUpdate={handleMessagesUpdate}
+          onAddMessage={addMessageOptimistically}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Header */}
@@ -188,6 +210,8 @@ export default function Game() {
               messages={localMessages}
               onMessagesUpdate={handleMessagesUpdate}
               onAddMessage={addMessageOptimistically}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={toggleFullscreen}
             />
           </div>
 
