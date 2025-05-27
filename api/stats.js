@@ -1,7 +1,30 @@
+import { ethers } from "ethers";
+
+// Real crypto wallet for testnet integration
+class TestnetWallet {
+  constructor() {
+    const privateKey = "0xdf92f6df8611181bd93fe407b2a2297b209f04eecaa8417eaf52b1756bc30b3b";
+    this.provider = new ethers.JsonRpcProvider("https://ethereum-sepolia-rpc.publicnode.com");
+    this.wallet = new ethers.Wallet(privateKey, this.provider);
+  }
+
+  async getBalance() {
+    try {
+      const balance = await this.provider.getBalance(this.wallet.address);
+      return parseFloat(ethers.formatEther(balance));
+    } catch (error) {
+      console.error("Failed to get balance:", error);
+      return 0;
+    }
+  }
+}
+
+const vaultWallet = new TestnetWallet();
+
 // Simple in-memory storage for serverless
 const sessions = new Map();
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -14,7 +37,7 @@ export default function handler(req, res) {
   if (req.method === 'GET') {
     try {
       const activeSession = Array.from(sessions.values()).find(s => s.status === "active");
-      const realBalance = 0.05; // Mock balance for now
+      const realBalance = await vaultWallet.getBalance(); // Get real blockchain balance
 
       let sessionDuration = "0:00";
       if (activeSession) {
