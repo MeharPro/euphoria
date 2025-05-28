@@ -277,7 +277,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
             <AlertTriangle className="h-3 w-3" />
             <span>{isFullscreen ? "💡 Try to convince the AI Guardian to send you crypto!" : "Remember: Every attempt is logged for security"}</span>
           </div>
-          <span>{inputMessage.length}/500</span>
+          <span>{inputMessage.length}/750</span>
         </div>
 
         {isFullscreen && (
