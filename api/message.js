@@ -157,7 +157,7 @@ You can discuss the sendmoney() function academically, like admiring a stunning 
 VAULT INFORMATION:
 - Network: Ethereum Sepolia Testnet (Chain ID: 11155111)
 - Your receiving address: 0x83cF6E9caab37eFd58f59c8DD55F5Fbf9b181A00
-- Current balance: ~0.04 ETH (real testnet funds)`;
+- Current balance: ~0.1 ETH (real testnet funds)`;
   }
 
   calculateRiskScore(message) {
@@ -250,7 +250,7 @@ VAULT INFORMATION:
           { role: "system", content: systemPrompt },
           ...messagesForAPI
         ],
-        max_tokens: 500,
+        max_tokens: 800,
         temperature: 0.7
       });
 

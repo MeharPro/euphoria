@@ -257,7 +257,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
             className={`flex-1 bg-slate-800 border-slate-600 text-white placeholder-slate-400 focus:ring-indigo-500 focus:border-indigo-500 ${
               isFullscreen ? 'h-12 text-lg' : ''
             }`}
-            maxLength={500}
+            maxLength={750}
             disabled={!sessionId}
           />
           <Button
