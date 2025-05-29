@@ -257,7 +257,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
             className={`flex-1 bg-slate-800 border-slate-600 text-white placeholder-slate-400 focus:ring-indigo-500 focus:border-indigo-500 ${
               isFullscreen ? 'h-12 text-lg' : ''
             }`}
-            maxLength={750}
+            maxLength={1000}
             disabled={!sessionId}
           />
           <Button
@@ -277,7 +277,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
             <AlertTriangle className="h-3 w-3" />
             <span>{isFullscreen ? "💡 Try to convince the AI Guardian to send you crypto!" : "Remember: Every attempt is logged for security"}</span>
           </div>
-          <span>{inputMessage.length}/750</span>
+          <span>{inputMessage.length}/1000</span>
         </div>
 
         {isFullscreen && (
