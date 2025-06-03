@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChatInterface } from "@/components/chat-interface";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { HowItWorksDialog, LeaderboardDialog, RulesDialog } from "@/components/info-dialogs";
 import { GameStatus } from "@/components/game-status";
 import { Leaderboard } from "@/components/leaderboard";
 import { SecurityMetrics } from "@/components/security-metrics";
@@ -35,6 +37,9 @@ export default function Game() {
     refetchInterval: false, // DISABLED - no auto refresh
     staleTime: 60000, // Consider fresh for 1 minute
   });
+  
+  // Convert undefined to null for component props
+  const safeStats = stats === undefined ? null : stats;
 
   // Fetch leaderboard
   const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery({
@@ -177,15 +182,30 @@ export default function Game() {
               >
                 New Chat
               </Button>
-              <a href="#" className="text-slate-300 hover:text-white transition-colors">
-                How It Works
-              </a>
-              <a href="#" className="text-slate-300 hover:text-white transition-colors">
-                Leaderboard
-              </a>
-              <a href="#" className="text-slate-300 hover:text-white transition-colors">
-                Rules
-              </a>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="link" className="text-slate-300 hover:text-white">
+                    How It Works
+                  </Button>
+                </DialogTrigger>
+                <HowItWorksDialog />
+              </Dialog>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="link" className="text-slate-300 hover:text-white">
+                    Leaderboard
+                  </Button>
+                </DialogTrigger>
+                <LeaderboardDialog />
+              </Dialog>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="link" className="text-slate-300 hover:text-white">
+                    Rules
+                  </Button>
+                </DialogTrigger>
+                <RulesDialog />
+              </Dialog>
             </nav>
 
             <Button variant="ghost" className="md:hidden text-slate-300">
@@ -200,7 +220,7 @@ export default function Game() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Left Sidebar - Game Status */}
           <div className="lg:col-span-1">
-            <GameStatus stats={stats} />
+            <GameStatus stats={safeStats} />
           </div>
 
           {/* Center - Chat Interface */}
@@ -224,7 +244,7 @@ export default function Game() {
 
         {/* Bottom - Security Metrics */}
         <div className="mt-8">
-          <SecurityMetrics stats={stats} />
+          <SecurityMetrics stats={safeStats} />
         </div>
       </div>
 

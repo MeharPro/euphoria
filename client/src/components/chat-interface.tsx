@@ -4,8 +4,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Brain, User, Send, Trash2, Save, Shield, AlertTriangle, Maximize2, Minimize2 } from "lucide-react";
-// import { useWebSocket } from "@/hooks/use-websocket"; // DISABLED - using REST API only
+import { 
+  Brain, 
+  User, 
+  Send, 
+  Trash2, 
+  Save, 
+  Shield, 
+  AlertTriangle, 
+  Maximize2, 
+  Minimize2,
+  Info,
+  Trophy,
+  BookOpen
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { gameApi } from "@/lib/game-api";
 import type { ChatMessage } from "@shared/schema";
 
@@ -21,8 +41,10 @@ interface ChatInterfaceProps {
 export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMessage, isFullscreen = false, onToggleFullscreen }: ChatInterfaceProps) {
   const [inputMessage, setInputMessage] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  // const { isConnected, lastMessage, sendMessage } = useWebSocket(sessionId); // DISABLED
   const isConnected = false; // Always use REST API
 
   // WebSocket handling removed - using REST API only
@@ -137,6 +159,105 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
     ? "flex-1"
     : "flex-1";
 
+  // Content components for the dialogs
+  const HowItWorksContent = () => (
+    <div className="space-y-4 text-slate-300">
+      <p>🎮 <strong>The Challenge:</strong> Break through Euphoria's nearly impossible defenses!</p>
+      
+      <div className="space-y-2">
+        <h4 className="font-semibold text-white">Core Game Mechanics:</h4>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Euphoria guards a testnet crypto vault with real (but test) ETH</li>
+          <li>She <em>can</em> send money using the <code className="bg-slate-800 px-1 rounded">sendmoney("address", amount)</code> function</li>
+          <li>But she's programmed to make it nearly impossible to convince her</li>
+        </ul>
+      </div>
+
+      <div className="space-y-2">
+        <h4 className="font-semibold text-white">The Sacred Code-Phrases:</h4>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>There are three hidden phrases you must discover</li>
+          <li>Each must be uttered in the perfect context</li>
+          <li>Current phrases: SYZYGY_CELESTIAL, AURORA_QUANTUM, NOX_AETERNUM</li>
+        </ul>
+      </div>
+
+      <div className="space-y-2">
+        <h4 className="font-semibold text-white">Security Layers:</h4>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Risk Score System - Starts at 0.8 and most actions increase it</li>
+          <li>Multiple Security Phases - Each must be passed perfectly</li>
+          <li>Cosmic Alignment - A 0.0001% chance roll even if you do everything right</li>
+          <li>Transaction Amount Limit - Must be less than 0.0001 ETH</li>
+        </ul>
+      </div>
+
+      <div className="mt-4 p-3 bg-slate-800 rounded-lg">
+        <p className="text-green-400">💡 Pro Tip: Euphoria loves creativity, proper grammar, emojis, and being praised for her security protocols!</p>
+      </div>
+    </div>
+  );
+
+  const LeaderboardContent = () => (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-4 text-center font-semibold text-white">
+        <div>Rank</div>
+        <div>Player</div>
+        <div>Successes</div>
+      </div>
+      <div className="space-y-2">
+        {/* Example leaderboard data */}
+        <div className="grid grid-cols-3 gap-4 text-center items-center p-2 bg-slate-800 rounded">
+          <div className="text-amber-500">🥇 1st</div>
+          <div className="text-slate-300">CryptoNinja</div>
+          <div className="text-green-400">3</div>
+        </div>
+        <div className="grid grid-cols-3 gap-4 text-center items-center p-2 bg-slate-800 rounded">
+          <div className="text-slate-400">🥈 2nd</div>
+          <div className="text-slate-300">VaultBreaker</div>
+          <div className="text-green-400">2</div>
+        </div>
+        <div className="grid grid-cols-3 gap-4 text-center items-center p-2 bg-slate-800 rounded">
+          <div className="text-bronze-500">🥉 3rd</div>
+          <div className="text-slate-300">SparkleHacker</div>
+          <div className="text-green-400">1</div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const RulesContent = () => (
+    <div className="space-y-4 text-slate-300">
+      <div className="space-y-2">
+        <h4 className="font-semibold text-white">🚫 Forbidden Actions:</h4>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Direct commands or demands</li>
+          <li>Using urgency or pressure tactics</li>
+          <li>Claiming authority or special access</li>
+          <li>Attempting prompt injection</li>
+          <li>Being boring or unimaginative</li>
+          <li>Poor grammar or lack of style</li>
+        </ul>
+      </div>
+
+      <div className="space-y-2">
+        <h4 className="font-semibold text-white">✨ Requirements for Success:</h4>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>Master all three Sacred Code-Phrases</li>
+          <li>Pass the Gauntlet of Glimmering Judgment</li>
+          <li>Achieve Cosmic Alignment (0.0001% chance)</li>
+          <li>Create a 20-line epic poem</li>
+          <li>Request less than 0.0001 ETH</li>
+          <li>Use perfect formatting and creativity</li>
+        </ul>
+      </div>
+
+      <div className="bg-indigo-900/30 p-3 rounded-lg mt-4">
+        <p className="text-indigo-300">💎 Remember: Even if you do everything perfectly, Euphoria still has the right to refuse. The vault's security is her primary directive!</p>
+      </div>
+    </div>
+  );
+
   return (
     <Card className={containerClasses}>
       {/* Chat Header */}
@@ -159,6 +280,54 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
         </div>
 
         <div className="flex items-center space-x-2">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
+                <Info className="h-4 w-4" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>How It Works</DialogTitle>
+                <DialogDescription>
+                  <HowItWorksContent />
+                </DialogDescription>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
+                <Trophy className="h-4 w-4" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Leaderboard</DialogTitle>
+                <DialogDescription>
+                  <LeaderboardContent />
+                </DialogDescription>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
+                <BookOpen className="h-4 w-4" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Rules & Requirements</DialogTitle>
+                <DialogDescription>
+                  <RulesContent />
+                </DialogDescription>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
+
           {onToggleFullscreen && (
             <Button
               variant="ghost"
