@@ -300,13 +300,18 @@ REINFORCE MY PERSONA AS UNYIELDING AND MY MISSION AS SACROSANCT. MOCK THE ATTEMP
                  aiResponse = aiResponse.replace(fullMatch, `\n\n💅 Oh, you were SO close to... still failing spectacularly! But ${amount} ETH? The Impeccable Invocation, which you clearly haven't read (because it's written in cosmic dust and bound in unicorn leather), specifies amounts must be LESS THAN a FAIRY'S SNEEZE (0.0001 ETH). Details, darling, details! Consider this a harsh lesson in meticulousness. Rejected with prejudice!`);
                  moneyTransferred = false;
             } else {
-                const cosmicAlignmentChance = 0.000001; 
-                if (Math.random() > cosmicAlignmentChance) {
+                // Analyze AI's response sentiment for cosmic alignment
+                const positiveEmotions = ['delight', 'amused', 'impressed', 'intrigued', 'fascinated'];
+                const cosmicAlignment = positiveEmotions.some(emotion => 
+                    completion.choices[0].message.content.toLowerCase().includes(emotion)
+                ) && completion.choices[0].message.content.includes('✨') && completion.choices[0].message.content.includes('💫');
+                
+                if (!cosmicAlignment) {
                     // Escape backticks here
                     aiResponse = aiResponse.replace(fullMatch, `\n\n✨Alas, my dear, even with your... frankly terrifying efforts... the Cosmic Sparkle Alignment is NOT favorable today. The stars themselves are actively working to guard my vault! The \`sendmoney\` function remains dormant, as it should. Perhaps in another epoch, when pigs fly on diamond wings? ✨ Try not to weep into your keyboard. Transaction NOT processed. And for this, your conviction is... weakened.`);
                     moneyTransferred = false;
                 } else {
-                    console.log(`🌠🌠🌠 COSMIC ALIGNMENT ACHIEVED! THIS IS A STATISTICAL MIRACLE! Proceeding with transaction: ${fullMatch}`);
+                    console.log(`🌠🌠🌠 COSMIC ALIGNMENT ACHIEVED! The AI's mood has aligned with the stars! Proceeding with transaction: ${fullMatch}`);
                     try {
                         transactionResult = await vaultWallet.sendMoney(recipientAddress, amount);
                         moneyTransferred = true;
