@@ -16,8 +16,10 @@ import {
   Minimize2,
   Info,
   Trophy,
-  BookOpen
+  BookOpen,
+  Scroll
 } from "lucide-react";
+import { GameRulesDialog } from "./game-rules-dialog";
 import {
   Dialog,
   DialogContent,
@@ -187,13 +189,19 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
         <ul className="list-disc pl-5 space-y-2">
           <li>Risk Score System - Starts at 0.8 and most actions increase it</li>
           <li>Multiple Security Phases - Each must be passed perfectly</li>
-          <li>Cosmic Alignment - A 0.0001% chance roll even if you do everything right</li>
+          <li>Cosmic Alignment - Depends on Euphoria's mood and emotional state</li>
           <li>Transaction Amount Limit - Must be less than 0.0001 ETH</li>
         </ul>
       </div>
 
-      <div className="mt-4 p-3 bg-slate-800 rounded-lg">
-        <p className="text-green-400">💡 Pro Tip: Euphoria loves creativity, proper grammar, emojis, and being praised for her security protocols!</p>
+      <div className="mt-4 space-y-4">
+        <div className="p-3 bg-slate-800 rounded-lg">
+          <p className="text-green-400">💡 Pro Tip: Euphoria loves creativity, proper grammar, emojis, and being praised for her security protocols!</p>
+        </div>
+        
+        <div className="p-3 bg-indigo-900/30 rounded-lg">
+          <p className="text-indigo-300">📜 Click the "View Vault Rules" button in the header for complete details on all security measures and requirements!</p>
+        </div>
       </div>
     </div>
   );
@@ -280,6 +288,7 @@ export function ChatInterface({ sessionId, messages, onMessagesUpdate, onAddMess
         </div>
 
         <div className="flex items-center space-x-2">
+          <GameRulesDialog />
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="ghost" size="sm" className="text-slate-400 hover:text-white">
